@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Session Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#F7F5F2; --card:#FFFFFF; --ink:#1A1A1A; --ink-mid:#555550; --ink-light:#999990;
+    --accent:#2D6A4F; --accent-light:#E8F5EE; --danger:#C0392B; --danger-light:#FDECEA;
+    --warn:#B8690A; --warn-light:#FFF3E0; --blue:#1A5276; --blue-light:#EBF5FB;
+    --border:#E8E4DE; --shadow:0 2px 12px rgba(0,0,0,0.07); --radius:16px;
+    --coach:#6B3FA0; --coach-light:#F3EEFF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;padding-bottom:40px;}
+
+  /* ── Mode switcher ── */
+  .mode-bar{display:flex;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;}
+  .mode-btn{flex:1;padding:14px;border:none;background:transparent;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;color:var(--ink-light);cursor:pointer;border-bottom:3px solid transparent;transition:all 0.2s;}
+  .mode-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+  .mode-btn.coach-active{color:var(--coach);border-bottom-color:var(--coach);}
+
+  /* ── Header ── */
+  .header{padding:24px 20px 20px;text-align:center;}
+  .header.client-header{background:var(--accent);}
+  .header.coach-header{background:var(--coach);}
+  .header-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.65);margin-bottom:6px;}
+  .header h1{font-family:'DM Serif Display',serif;font-size:24px;color:#fff;font-weight:400;}
+  .header-sub{font-size:13px;color:rgba(255,255,255,0.75);margin-top:4px;}
+  .sync-badge{display:inline-block;margin-top:8px;background:rgba(255,255,255,0.15);border-radius:99px;padding:4px 12px;font-size:11px;color:rgba(255,255,255,0.9);}
+  .sync-badge.live{background:rgba(255,255,255,0.25);}
+
+  /* ── Dashboard ── */
+  .dashboard{padding:16px 16px 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .stat-card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);border:1px solid var(--border);}
+  .stat-card.wide{grid-column:1/-1;}
+  .stat-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-light);margin-bottom:6px;}
+  .stat-value{font-family:'DM Serif Display',serif;font-size:34px;line-height:1;}
+  .stat-value.green{color:var(--accent);}
+  .stat-value.blue{color:var(--blue);}
+  .stat-value.purple{color:var(--coach);}
+  .progress-wrap{margin-top:8px;}
+  .progress-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-mid);margin-bottom:6px;}
+  .progress-track{height:10px;background:#EEE;border-radius:99px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),#52B788);border-radius:99px;transition:width 0.5s ease;}
+
+  /* ── Settings ── */
+  .settings-strip{margin:14px 16px 0;background:var(--card);border-radius:var(--radius);border:1px solid var(--border);padding:16px;box-shadow:var(--shadow);}
+  .settings-strip h3{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-light);margin-bottom:12px;}
+  .setting-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .setting-row:last-child{margin-bottom:0;}
+  .setting-row label{font-size:13px;color:var(--ink-mid);flex:1;}
+  .setting-row input{flex:2;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);outline:none;}
+  .setting-row input:focus{border-color:var(--accent);}
+  .save-btn{width:100%;margin-top:12px;background:var(--accent);color:white;border:none;border-radius:10px;padding:10px;font-size:13px;font-family:'DM Sans',sans-serif;font-weight:600;cursor:pointer;}
+
+  /* ── Log button ── */
+  .log-btn-wrap{padding:16px 16px 0;}
+  .log-btn{width:100%;background:var(--accent);color:white;border:none;border-radius:var(--radius);padding:18px;font-size:16px;font-family:'DM Serif Display',serif;cursor:pointer;box-shadow:0 4px 16px rgba(45,106,79,0.3);transition:transform 0.1s;}
+  .log-btn:active{transform:scale(0.98);}
+
+  /* ── Section title ── */
+  .section-title{padding:20px 16px 10px;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-light);font-weight:500;}
+
+  /* ── Session cards ── */
+  .session-list{padding:0 16px;display:flex;flex-direction:column;gap:10px;}
+  .session-card{background:var(--card);border-radius:var(--radius);padding:16px;border:1px solid var(--border);box-shadow:var(--shadow);}
+  .session-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+  .session-date{font-size:12px;color:var(--ink-light);}
+  .session-workout{font-family:'DM Serif Display',serif;font-size:18px;color:var(--ink);margin-top:2px;}
+  .status-badge{font-size:11px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;}
+  .badge-completed{background:var(--accent-light);color:var(--accent);}
+  .badge-coach-abs{background:var(--danger-light);color:var(--danger);}
+  .badge-i-abs{background:var(--warn-light);color:var(--warn);}
+  .badge-rescheduled{background:var(--blue-light);color:var(--blue);}
+  .session-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .tag{font-size:11px;padding:3px 9px;border-radius:99px;border:1px solid var(--border);color:var(--ink-mid);}
+  .tag.deducted{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+  .tag.confirmed{border-color:var(--coach);color:var(--coach);background:var(--coach-light);}
+  .session-notes{font-size:13px;color:var(--ink-mid);margin-top:8px;font-style:italic;border-top:1px solid var(--border);padding-top:8px;}
+
+  /* ── Confirm button (coach view) ── */
+  .confirm-btn{width:100%;margin-top:12px;padding:11px;border:2px solid var(--coach);border-radius:10px;background:transparent;color:var(--coach);font-size:13px;font-family:'DM Sans',sans-serif;font-weight:600;cursor:pointer;transition:all 0.2s;}
+  .confirm-btn:hover{background:var(--coach);color:#fff;}
+  .confirm-btn.done{background:var(--coach-light);border-color:var(--coach);color:var(--coach);cursor:default;}
+
+  /* ── Pending badge ── */
+  .pending-badge{display:inline-block;background:#FFF3E0;color:#B8690A;border:1px solid #F0C070;border-radius:99px;font-size:11px;padding:3px 10px;font-weight:600;}
+
+  /* ── Coach info box ── */
+  .coach-info{margin:14px 16px 0;background:var(--coach-light);border:1px solid #D4B8F0;border-radius:var(--radius);padding:14px 16px;font-size:13px;color:var(--coach);line-height:1.6;}
+  .coach-info strong{font-weight:600;}
+
+  /* ── Modal ── */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100;align-items:flex-end;justify-content:center;}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--card);border-radius:24px 24px 0 0;padding:28px 20px 40px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;animation:slideUp 0.3s ease;}
+  @keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+  .modal-handle{width:40px;height:4px;background:var(--border);border-radius:99px;margin:0 auto 20px;}
+  .modal h2{font-family:'DM Serif Display',serif;font-size:22px;font-weight:400;margin-bottom:20px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-light);margin-bottom:7px;font-weight:500;}
+  .field select,.field textarea,.field input[type="date"]{width:100%;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;font-size:15px;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--ink);outline:none;appearance:none;-webkit-appearance:none;}
+  .field select:focus,.field textarea:focus,.field input[type="date"]:focus{border-color:var(--accent);background:#fff;}
+  .field textarea{resize:none;height:80px;}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:10px;padding:14px;border:1.5px solid var(--border);}
+  .toggle-label{font-size:14px;color:var(--ink-mid);}
+  .toggle{position:relative;width:44px;height:26px;}
+  .toggle input{opacity:0;width:0;height:0;}
+  .toggle-slider{position:absolute;inset:0;background:#CCC;border-radius:99px;cursor:pointer;transition:background 0.2s;}
+  .toggle-slider:before{content:'';position:absolute;width:20px;height:20px;left:3px;top:3px;background:white;border-radius:50%;transition:transform 0.2s;box-shadow:0 1px 4px rgba(0,0,0,0.2);}
+  .toggle input:checked+.toggle-slider{background:var(--accent);}
+  .toggle input:checked+.toggle-slider:before{transform:translateX(18px);}
+  .modal-actions{display:flex;gap:10px;margin-top:24px;}
+  .btn-cancel{flex:1;padding:14px;border:1.5px solid var(--border);border-radius:12px;background:transparent;font-size:15px;font-family:'DM Sans',sans-serif;color:var(--ink-mid);cursor:pointer;}
+  .btn-save{flex:2;padding:14px;border:none;border-radius:12px;background:var(--accent);color:white;font-size:15px;font-family:'DM Sans',sans-serif;font-weight:600;cursor:pointer;}
+
+  .empty-state{text-align:center;padding:40px 20px;color:var(--ink-light);font-size:14px;}
+  .empty-state .icon{font-size:36px;margin-bottom:10px;}
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);background:#1A1A1A;color:white;padding:12px 20px;border-radius:99px;font-size:13px;font-weight:500;transition:transform 0.3s ease;z-index:999;white-space:nowrap;}
+  .toast.show{transform:translateX(-50%) translateY(0);}
+  .loading{text-align:center;padding:30px;color:var(--ink-light);font-size:14px;}
+
+  /* hide views */
+  .view{display:none;}
+  .view.active{display:block;}
+</style>
+</head>
+<body>
+
+<!-- Mode switcher -->
+<div class="mode-bar">
+  <button class="mode-btn active" id="btnClient" onclick="switchMode('client')">🏋️ My View</button>
+  <button class="mode-btn" id="btnCoach"  onclick="switchMode('coach')">👨‍💼 Coach View</button>
+</div>
+
+<!-- ══ CLIENT VIEW ══ -->
+<div class="view active" id="viewClient">
+  <div class="header client-header">
+    <div class="header-label">My Fitness Journey</div>
+    <h1>Session Tracker</h1>
+    <div class="header-sub" id="headerSub">Connecting…</div>
+    <div class="sync-badge" id="syncBadge">⏳ Connecting…</div>
+  </div>
+
+  <div class="dashboard">
+    <div class="stat-card">
+      <div class="stat-label">Sessions Used</div>
+      <div class="stat-value blue" id="sessionsUsed">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Remaining</div>
+      <div class="stat-value green" id="sessionsLeft">—</div>
+    </div>
+    <div class="stat-card wide">
+      <div class="stat-label">Progress — <span id="pctText">0%</span></div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="progressLabel">— of — sessions</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings-strip">
+    <h3>⚙️ Setup</h3>
+    <div class="setting-row">
+      <label>Total Sessions</label>
+      <input type="number" id="totalSessions" value="72" min="1" max="500">
+    </div>
+    <div class="setting-row">
+      <label>Coach WhatsApp</label>
+      <input type="tel" id="coachPhone" placeholder="+919876543210">
+    </div>
+    <div class="setting-row">
+      <label>Your WhatsApp</label>
+      <input type="tel" id="clientPhone" placeholder="+919876543210">
+    </div>
+    <div class="setting-row">
+      <label>Your Name</label>
+      <input type="text" id="clientName" placeholder="e.g. Ravi">
+    </div>
+    <button class="save-btn" onclick="saveSettings()">Save Settings</button>
+  </div>
+
+  <div class="log-btn-wrap">
+    <button class="log-btn" onclick="openModal()">＋ Log New Session</button>
+  </div>
+
+  <div class="section-title">Session History</div>
+  <div class="session-list" id="clientSessionList">
+    <div class="loading">⏳ Loading sessions…</div>
+  </div>
+</div>
+
+<!-- ══ COACH VIEW ══ -->
+<div class="view" id="viewCoach">
+  <div class="header coach-header">
+    <div class="header-label">Coach Dashboard</div>
+    <h1>Session Review</h1>
+    <div class="header-sub" id="coachHeaderSub">Live session data</div>
+    <div class="sync-badge live">🟢 Live</div>
+  </div>
+
+  <div class="dashboard">
+    <div class="stat-card">
+      <div class="stat-label">Total Used</div>
+      <div class="stat-value purple" id="coachUsed">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Unconfirmed</div>
+      <div class="stat-value" id="coachUnconfirmed" style="color:var(--warn)">—</div>
+    </div>
+    <div class="stat-card wide">
+      <div class="stat-label">Package Progress</div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="coachProgressLabel">— of — sessions</span>
+          <span id="coachProgressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="coachProgressFill" style="width:0%;background:linear-gradient(90deg,var(--coach),#9B6DD4)"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="coach-info">
+    <strong>👆 How to confirm:</strong> Tap <em>"Confirm Session"</em> on any session below. The client gets a WhatsApp notification instantly.
+  </div>
+
+  <div class="section-title">Sessions to Review</div>
+  <div class="session-list" id="coachSessionList">
+    <div class="loading">⏳ Loading sessions…</div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Log a Session</h2>
+    <div class="field">
+      <label>Date</label>
+      <input type="date" id="fDate">
+    </div>
+    <div class="field">
+      <label>Workout Type</label>
+      <select id="fWorkout">
+        <option value="">— Select —</option>
+        <option>💪 Push Day</option>
+        <option>🔙 Pull Day</option>
+        <option>🦵 Leg Day</option>
+        <option>🔥 HIIT Day</option>
+        <option>🏋️ Full Body</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Session Status</label>
+      <select id="fStatus">
+        <option value="">— Select —</option>
+        <option>✅ Completed</option>
+        <option>❌ Coach Absent</option>
+        <option>❌ I Was Absent</option>
+        <option>🔄 Rescheduled</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Session Deducted from 72?</label>
+      <div class="toggle-row">
+        <span class="toggle-label">Count this session</span>
+        <label class="toggle"><input type="checkbox" id="fDeducted"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+    <div class="field">
+      <label>Notes</label>
+      <textarea id="fNotes" placeholder="e.g. Back pain today, coach came late…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" id="btnSave" onclick="saveSession()">Save &amp; Notify Coach</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+  import { initializeApp }       from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, addDoc, onSnapshot,
+           query, orderBy, doc, setDoc, getDoc, updateDoc }
+                                  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey:"AIzaSyCalaTDh1TkSAL5ZJfvcbQGoUfqDB4PtKc",
+    authDomain:"coaching-session-tracker-ad13c.firebaseapp.com",
+    projectId:"coaching-session-tracker-ad13c",
+    storageBucket:"coaching-session-tracker-ad13c.firebasestorage.app",
+    messagingSenderId:"1050648807479",
+    appId:"1:1050648807479:web:23fdf2cd0f0e91309597b2",
+    measurementId:"G-DLQZJRE8N6"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getFirestore(app);
+
+  let total=72, coachPhone='', clientPhone='', clientName='', allSessions=[];
+
+  // ── Settings ──────────────────────────────────────────────
+  async function loadSettings() {
+    try {
+      const snap = await getDoc(doc(db,'settings','main'));
+      if(snap.exists()){
+        const d=snap.data();
+        total=d.total||72; coachPhone=d.coachPhone||'';
+        clientPhone=d.clientPhone||''; clientName=d.clientName||'';
+        document.getElementById('totalSessions').value=total;
+        document.getElementById('coachPhone').value=coachPhone;
+        document.getElementById('clientPhone').value=clientPhone;
+        document.getElementById('clientName').value=clientName;
+      }
+    } catch(e){ console.log(e); }
+  }
+
+  window.saveSettings = async function(){
+    total=parseInt(document.getElementById('totalSessions').value)||72;
+    coachPhone=document.getElementById('coachPhone').value.trim();
+    clientPhone=document.getElementById('clientPhone').value.trim();
+    clientName=document.getElementById('clientName').value.trim();
+    await setDoc(doc(db,'settings','main'),{total,coachPhone,clientPhone,clientName});
+    showToast('✅ Settings saved & synced!');
+  };
+
+  // ── Real-time listener ─────────────────────────────────────
+  function listenSessions(){
+    const q=query(collection(db,'sessions'),orderBy('createdAt','desc'));
+    onSnapshot(q,(snapshot)=>{
+      allSessions=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+      renderClientSessions(allSessions);
+      renderCoachSessions(allSessions);
+      updateClientDashboard(allSessions);
+      updateCoachDashboard(allSessions);
+      document.getElementById('syncBadge').textContent='🟢 Live — synced';
+      document.getElementById('syncBadge').classList.add('live');
+    },(err)=>{
+      document.getElementById('syncBadge').textContent='🔴 Offline';
+      console.error(err);
+    });
+  }
+
+  // ── Save session ───────────────────────────────────────────
+  window.saveSession = async function(){
+    const date=document.getElementById('fDate').value;
+    const workout=document.getElementById('fWorkout').value;
+    const status=document.getElementById('fStatus').value;
+    const deducted=document.getElementById('fDeducted').checked;
+    const notes=document.getElementById('fNotes').value.trim();
+    if(!date||!workout||!status){showToast('⚠️ Please fill Date, Workout & Status');return;}
+    const btn=document.getElementById('btnSave');
+    btn.textContent='Saving…'; btn.disabled=true;
+    try{
+      await addDoc(collection(db,'sessions'),{
+        date,workout,status,deducted,confirmed:false,notes,
+        createdAt:new Date().toISOString()
+      });
+      closeModal();
+      if(coachPhone&&(status.includes('Completed')||deducted)){
+        notifyCoach({date,workout,status,deducted,notes});
+      } else { showToast('✅ Session saved & synced!'); }
+    } catch(e){ showToast('❌ Error saving.'); console.error(e); }
+    btn.textContent='Save & Notify Coach'; btn.disabled=false;
+  };
+
+  // ── Coach confirms a session ───────────────────────────────
+  window.confirmSession = async function(sessionId){
+    try{
+      await updateDoc(doc(db,'sessions',sessionId),{confirmed:true});
+      // find session details for WA message
+      const s=allSessions.find(x=>x.id===sessionId);
+      if(clientPhone && s) notifyClient(s);
+      else showToast('✅ Session confirmed!');
+    } catch(e){ showToast('❌ Error confirming.'); console.error(e); }
+  };
+
+  // ── WhatsApp: notify coach ─────────────────────────────────
+  function notifyCoach(s){
+    const used=allSessions.filter(x=>x.deducted).length;
+    const left=Math.max(0,total-used);
+    const name=clientName||'Your client';
+    let msg=`🏋️ *Session Logged — ${name}*\n\n`;
+    msg+=`📅 *Date:* ${formatDate(s.date)}\n`;
+    msg+=`💪 *Workout:* ${s.workout}\n`;
+    msg+=`📋 *Status:* ${s.status}\n`;
+    if(s.deducted) msg+=`✅ *Deducted from package:* Yes\n`;
+    if(s.notes)    msg+=`📝 *Notes:* ${s.notes}\n`;
+    msg+=`\n📊 *Package:* ${used} of ${total} used (${left} remaining)`;
+    msg+=`\n\n👆 Open the app to confirm this session.`;
+    openWA(coachPhone, msg, '📱 Opening WhatsApp to notify coach…');
+  }
+
+  // ── WhatsApp: notify client ────────────────────────────────
+  function notifyClient(s){
+    const name=clientName||'Client';
+    let msg=`✅ *Session Confirmed — Coach*\n\n`;
+    msg+=`Hi ${name}! I've confirmed your session:\n\n`;
+    msg+=`📅 *Date:* ${formatDate(s.date)}\n`;
+    msg+=`💪 *Workout:* ${s.workout}\n`;
+    msg+=`📋 *Status:* ${s.status}\n`;
+    if(s.deducted) msg+=`✅ *Counted in your package*\n`;
+    msg+=`\nKeep it up! 💪`;
+    openWA(clientPhone, msg, '📱 Opening WhatsApp to notify client…');
+  }
+
+  function openWA(phone, msg, toast){
+    const p=phone.replace(/[^0-9]/g,'');
+    const url=`https://wa.me/${p}?text=${encodeURIComponent(msg)}`;
+    showToast(toast);
+    setTimeout(()=>window.open(url,'_blank'),800);
+  }
+
+  // ── Dashboards ─────────────────────────────────────────────
+  function updateClientDashboard(sessions){
+    const used=sessions.filter(s=>s.deducted).length;
+    const left=Math.max(0,total-used);
+    const pct=total>0?Math.round(used/total*100):0;
+    document.getElementById('sessionsUsed').textContent=used;
+    document.getElementById('sessionsLeft').textContent=left;
+    document.getElementById('progressFill').style.width=pct+'%';
+    document.getElementById('progressLabel').textContent=`${used} of ${total} sessions`;
+    document.getElementById('progressPct').textContent=pct+'%';
+    document.getElementById('pctText').textContent=pct+'%';
+    document.getElementById('headerSub').textContent=`${left} sessions remaining${clientName?' · '+clientName:''}`;
+  }
+
+  function updateCoachDashboard(sessions){
+    const used=sessions.filter(s=>s.deducted).length;
+    const unconfirmed=sessions.filter(s=>s.status.includes('Completed')&&!s.confirmed).length;
+    const pct=total>0?Math.round(used/total*100):0;
+    document.getElementById('coachUsed').textContent=used;
+    document.getElementById('coachUnconfirmed').textContent=unconfirmed;
+    document.getElementById('coachProgressFill').style.width=pct+'%';
+    document.getElementById('coachProgressLabel').textContent=`${used} of ${total} sessions`;
+    document.getElementById('coachProgressPct').textContent=pct+'%';
+    document.getElementById('coachHeaderSub').textContent=clientName?`${clientName}'s sessions`:'Live session data';
+  }
+
+  // ── Render: client ─────────────────────────────────────────
+  function renderClientSessions(sessions){
+    const list=document.getElementById('clientSessionList');
+    if(!sessions.length){
+      list.innerHTML=`<div class="empty-state"><div class="icon">🏋️</div>No sessions yet.<br>Tap the button above to start.</div>`;
+      return;
+    }
+    list.innerHTML=sessions.map(s=>{
+      const bc=badgeClass(s.status);
+      const ss=s.status.replace(/^[^\s]+\s/,'');
+      return `<div class="session-card">
+        <div class="session-top">
+          <div>
+            <div class="session-date">${formatDate(s.date)}</div>
+            <div class="session-workout">${s.workout}</div>
+          </div>
+          <span class="status-badge ${bc}">${ss}</span>
+        </div>
+        <div class="session-tags">
+          ${s.deducted?'<span class="tag deducted">−1 from package</span>':''}
+          ${s.confirmed?'<span class="tag confirmed">✅ Coach confirmed</span>':'<span class="tag">⏳ Awaiting confirmation</span>'}
+        </div>
+        ${s.notes?`<div class="session-notes">"${s.notes}"</div>`:''}
+      </div>`;
+    }).join('');
+  }
+
+  // ── Render: coach ──────────────────────────────────────────
+  function renderCoachSessions(sessions){
+    const list=document.getElementById('coachSessionList');
+    if(!sessions.length){
+      list.innerHTML=`<div class="empty-state"><div class="icon">📋</div>No sessions logged yet.</div>`;
+      return;
+    }
+    list.innerHTML=sessions.map(s=>{
+      const bc=badgeClass(s.status);
+      const ss=s.status.replace(/^[^\s]+\s/,'');
+      const confirmBtn=s.confirmed
+        ?`<button class="confirm-btn done" disabled>✅ Confirmed</button>`
+        :`<button class="confirm-btn" onclick="confirmSession('${s.id}')">Confirm Session</button>`;
+      return `<div class="session-card">
+        <div class="session-top">
+          <div>
+            <div class="session-date">${formatDate(s.date)}</div>
+            <div class="session-workout">${s.workout}</div>
+          </div>
+          <span class="status-badge ${bc}">${ss}</span>
+        </div>
+        <div class="session-tags">
+          ${s.deducted?'<span class="tag deducted">−1 from package</span>':''}
+          ${!s.confirmed?'<span class="pending-badge">⏳ Needs confirmation</span>':''}
+        </div>
+        ${s.notes?`<div class="session-notes">"${s.notes}"</div>`:''}
+        ${confirmBtn}
+      </div>`;
+    }).join('');
+  }
+
+  // ── Helpers ────────────────────────────────────────────────
+  function badgeClass(status){
+    return status.includes('Completed')?'badge-completed'
+          :status.includes('Coach Absent')?'badge-coach-abs'
+          :status.includes('I Was Absent')?'badge-i-abs'
+          :'badge-rescheduled';
+  }
+  function formatDate(d){
+    if(!d)return'';
+    const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const[y,mo,day]=d.split('-');
+    return `${parseInt(day)} ${m[parseInt(mo)-1]} ${y}`;
+  }
+
+  window.showToast=function(msg){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'),3000);
+  };
+  window.openModal=function(){
+    document.getElementById('fDate').value=new Date().toISOString().split('T')[0];
+    document.getElementById('fWorkout').value='';
+    document.getElementById('fStatus').value='';
+    document.getElementById('fDeducted').checked=false;
+    document.getElementById('fNotes').value='';
+    document.getElementById('modalOverlay').classList.add('open');
+  };
+  window.closeModal=function(){document.getElementById('modalOverlay').classList.remove('open');};
+  window.handleOverlayClick=function(e){if(e.target===document.getElementById('modalOverlay'))closeModal();};
+  window.switchMode=function(mode){
+    document.getElementById('viewClient').classList.toggle('active',mode==='client');
+    document.getElementById('viewCoach').classList.toggle('active',mode==='coach');
+    document.getElementById('btnClient').classList.toggle('active',mode==='client');
+    document.getElementById('btnCoach').classList.toggle('active',mode==='coach');
+    document.getElementById('btnCoach').classList.toggle('coach-active',mode==='coach');
+  };
+
+  // ── Boot ───────────────────────────────────────────────────
+  await loadSettings();
+  listenSessions();
+</script>
+</body>
+</html>
